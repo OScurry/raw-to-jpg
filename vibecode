@@ -1,0 +1,79 @@
+import os #vibecoding a lightroom type script
+import rawpy
+import numpy as np
+from PIL import Image, ImageEnhance
+
+
+def subtle_pop(img: Image.Image,
+               contrast: float = 1.08,
+               color: float = 1.06,
+               sharpness: float = 1.08) -> Image.Image:
+    """Gentle adjustments to keep it natural (optional)."""
+    img = ImageEnhance.Contrast(img).enhance(contrast)
+    img = ImageEnhance.Color(img).enhance(color)
+    img = ImageEnhance.Sharpness(img).enhance(sharpness)
+    return img
+
+
+def cr2_to_jpg_natural(
+    input_path: str,
+    output_path: str,
+    quality: int = 80,
+    exposure_ev: float = 0.0,              # +0.5, +1.0 etc
+    preserve_highlights: float = 0.98,     # 0..1 (higher = more highlight protection)
+    add_pop: bool = True
+):
+    with rawpy.imread(input_path) as raw:
+        rgb16 = raw.postprocess(
+            use_camera_wb=True,
+            output_color=rawpy.ColorSpace.sRGB,
+
+            # Let libraw choose a reasonable base brightness:
+            no_auto_bright=False,
+
+            # Exposure adjustment *during* raw processing (safer than multiplying later):
+            exp_shift=2.0 ** exposure_ev,
+
+            # Highlight protection (prevents bright clipping / flat whites):
+            exp_preserve_highlights=preserve_highlights,
+
+            # Use 16-bit output to avoid banding before final conversion:
+            output_bps=16,
+
+            # Standard sRGB gamma curve:
+            gamma=(2.4, 12.92),
+        )
+
+    # Convert 16-bit -> 8-bit at the very end (proper rounding)
+    rgb8 = (rgb16.astype(np.float32) / 65535.0 * 255.0 + 0.5).clip(0, 255).astype(np.uint8)
+
+    img = Image.fromarray(rgb8, mode="RGB")
+
+    if add_pop:
+        img = subtle_pop(img)
+
+    img.save(output_path, "JPEG", quality=quality, subsampling=0)
+    print(f"Converted: {input_path} → {output_path}")
+
+
+def batch_convert(folder_in: str, folder_out: str, **kwargs):
+    os.makedirs(folder_out, exist_ok=True)
+    for fname in os.listdir(folder_in):
+        if fname.lower().endswith(".cr2"):
+            in_file = os.path.join(folder_in, fname)
+            out_file = os.path.join(folder_out, os.path.splitext(fname)[0] + ".jpg")
+            cr2_to_jpg_natural(in_file, out_file, **kwargs)
+
+
+if __name__ == "__main__":
+    src = r"C:\Users\JUSCH3\OneDrive - Vaisala Oyj\Desktop\juuso"
+    dst = r"C:\Users\JUSCH3\OneDrive - Vaisala Oyj\Desktop\juuso\1"
+
+    # Suggested starting point:
+    batch_convert(
+        src, dst,
+        quality=90,
+        exposure_ev=0.0,              # try +0.3 or +0.7 if too dark
+        preserve_highlights=0.98,     # try 0.99 if highlights still clip
+        add_pop=True
+    )
