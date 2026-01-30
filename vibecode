@@ -66,8 +66,8 @@ def batch_convert(folder_in: str, folder_out: str, **kwargs):
 
 
 if __name__ == "__main__":
-    src = r"C:\Users\JUSCH3\OneDrive - Vaisala Oyj\Desktop\juuso"
-    dst = r"C:\Users\JUSCH3\OneDrive - Vaisala Oyj\Desktop\juuso\1"
+    src = r"def1"
+    dst = r"def2"
 
     # Suggested starting point:
     batch_convert(
